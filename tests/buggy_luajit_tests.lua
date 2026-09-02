@@ -65,7 +65,7 @@ end
 -- NOOP when environment variable LJOPT_COVERAGE is undefined.
 coverage.enable()
 
-test:plan(35)
+test:plan(36)
 
 -- The function executes the passed Lua chunk and returns
 -- a boolean value - true if the result of execution is as
@@ -721,6 +721,23 @@ function(test)
         return
     end
     test:ok(reproduce_bug_in_popen("lj_conv_non_weak.lua",
+        "assertion is violated"),
+        "reproduce in runtime")
+    test:skip("reproduce with SMT")
+end)
+
+-- https://github.com/LuaJIT/LuaJIT/issues/1083
+-- https://github.com/tarantool/luajit/commit/088e2e161b8aab0ddabc89fb5d9af922536c69f1
+-- XXX: reproduced only in the single-number mode.
+test:test("Missing coercion when recording select() (LuaJIT#1083)",
+function(test)
+    test:plan(2)
+    if dualnum_build then
+        test:skip("reproduce in runtime")
+        test:skip("reproduce with SMT")
+        return
+    end
+    test:ok(reproduce_bug_in_popen("lj_1083_select.lua",
         "assertion is violated"),
         "reproduce in runtime")
     test:skip("reproduce with SMT")
