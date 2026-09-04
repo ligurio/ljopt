@@ -2118,6 +2118,18 @@ end
             {type = "u64", name = "CONV",
                 right_op = op_type.new("lit", "u64.i64")},
         },
+    }, {
+        name = "func.env FLOAD of a constant function",
+        code = [[
+local x
+local function f()
+  x = math.huge
+end
+for i = 1, 4 do
+  f()
+end
+]],
+        ins = {},
     }}
     test:plan(2 * #srcs)
 
