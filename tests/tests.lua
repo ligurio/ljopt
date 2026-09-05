@@ -122,7 +122,7 @@ local function parsed_and_checked(label, formulas, n_traces)
     return res
 end
 
-test:plan(16)
+test:plan(17)
 
 test:test("smt_module", function(test)
     test:plan(2)
@@ -611,6 +611,28 @@ f(); f(); f(); f()
         test:is(smt:parse(formula), true, "const POW trace parse.")
         test:is(smt:check(formula), smt.result.UNSAT,
             "const POW trace check.")
+    end
+end)
+
+-- LuaJIT FOLD rewrites `x ^ 0` to the constant 1 in the optimised
+-- trace even when the base is a runtime value. The unoptimised
+-- trace keeps a POW node whose base is symbolic, so the
+-- (uninterpreted) pow_fp must not be emitted -- fold the exponent
+-- identity instead, or the two sides spuriously differ.
+test:test("POW with runtime base and exponent 0", function(test)
+    test:plan(2)
+    local pow0 = [[
+local function f(a)
+  return a ^ 0
+end
+f(0.5); f(0.5); f(0.5); f(0.5)
+]]
+    local formulas = ljopt.ir.traces_to_smt(pow0)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "x^0 trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "x^0 trace check.")
     end
 end)
 
