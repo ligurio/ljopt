@@ -526,6 +526,30 @@ end
 f(0.5); f(0.5); f(0.5); f(0.5)
 ]],
         ins = {},
+    }, {
+        -- With narrowing enabled the optimised trace evaluates
+        -- `-(i + 1)` on the int-converted loop counter as guarded
+        -- int ops, while the unoptimised trace keeps the whole
+        -- expression in floating point. The chained overflow
+        -- guards and the unary-minus zero guard must be lifted to
+        -- preconditions, otherwise the solver can pick an
+        -- out-of-domain loop value where the optimised trace
+        -- exits but the unoptimised one keeps computing, and the
+        -- pair spuriously SATs. Keep unrolling off: deeper
+        -- unrolling makes the fp/int equivalence too slow.
+        name = "int narrowing chain is modelled",
+        strict = false,
+        unroll_n = 0,
+        code = [[
+local y
+for i = 1, 3 do
+  y = -(i + 1)
+end
+]],
+        opt = "jit.opt.start(3, 'hotloop=1', 'hotexit=1')",
+        ins = {
+            {type = "int", name = "SUBOV"},
+        },
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
