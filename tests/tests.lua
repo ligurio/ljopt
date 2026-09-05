@@ -444,6 +444,35 @@ end
                 -- enabled.
                 left_op = op_type.new("ssa", 3)},
         },
+    }, {
+        -- setmetatable compiles to `FREF`/`FSTORE` of the table's
+        -- tab.meta field. Verify the store survives as a modelled
+        -- node (not NYI/dummy): check_ins_present needs
+        -- FREF/FSTORE to be real nodes, a NYI one would appear as
+        -- a `<op>dummy` opcode. The surrounding metatable guards
+        -- (EQ/NE on tab, TBAR) are deliberately unmodelled (issue
+        -- #51), so run this case with strict = false.
+        name = "FSTORE of tab.meta is modelled",
+        strict = false,
+        code = [[
+-- Bind setmetatable/getmetatable/assert to locals: a global
+-- lookup inside the trace emits HLOAD fun / metatable guards we
+-- do not model.
+local setmetatable = setmetatable
+local getmetatable = getmetatable
+do
+  local mt = {}
+  local t = setmetatable({}, mt)
+  for _ = 1, 3 do
+    local v = {}
+    setmetatable(v, getmetatable(t))
+  end
+end
+]],
+        ins = {
+            {type = "p32", name = "FREF"},
+            {type = "tab", name = "FSTORE"},
+        },
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
@@ -479,11 +508,19 @@ foo(1.5)
         -- Depth is per-test: a chunk may only stay decidable
         -- below the global setting. See set_loop_unroll_limit.
         ljopt_config.set_loop_unroll_limit(f.unroll_n or unroll_n)
+        -- Some chunks intentionally contain instructions that are
+        -- not modelled yet (e.g. guards from issue #51) and need
+        -- relaxed mode.
+        local strict_mode = ljopt_config.is_strict_mode()
+        if f.strict ~= nil then
+            ljopt_config.set_strict_mode(f.strict)
+        end
         local ok, err = check_ins_present(f.code, f.ins, f.opt)
         test:ok(ok, ("%s instructions present: %s"):format(
             label, err or "ok"
         ))
         local formulas = recorded_formulas(f.code)
+        ljopt_config.set_strict_mode(strict_mode)
         local n_traces = f.n_traces or 1
         local res = parsed_and_checked(label, formulas, n_traces)
         test:ok(res, ("%s: SMT-LIB syntax is correct and UNSAT"):format(label))
