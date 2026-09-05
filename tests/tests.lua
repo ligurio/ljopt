@@ -831,6 +831,33 @@ end
     end
 end)
 
+-- string.char with a *runtime* code still yields a single
+-- character, and the optimised trace folds `#c` to 1. TOSTR must
+-- not fall back to a decimal tostr_num for such a code (that is
+-- multi-digit for codes >= 100): model it as an opaque
+-- one-character string.
+test:test("TOSTR CHAR with a runtime code", function(test)
+    test:plan(2)
+    local char_rt = [[
+-- Bind string.char and bit.band to locals: global lookups
+-- inside the trace emit HLOAD fun / metatable guards we do
+-- not model.
+local char = string.char
+local band = bit.band
+local function f(i)
+    return #char(band(i, 255))
+end
+f(1); f(2); f(3); f(200)
+]]
+    local formulas = ljopt.ir.traces_to_smt(char_rt)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "TOSTR CHAR rt trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "TOSTR CHAR rt trace check.")
+    end
+end)
+
 test:test("Sandbox Lua chunk", function(test)
     test:plan(1)
     local overwrite_global = [[
