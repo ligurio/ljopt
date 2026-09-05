@@ -511,6 +511,21 @@ end
 f(); f(); f(); f()
 ]],
         ins = {},
+    }, {
+        -- LuaJIT FOLD rewrites `x ^ 0` to the constant 1 in the
+        -- optimised trace even when the base is a runtime value.
+        -- The unoptimised trace keeps a POW node whose base is
+        -- symbolic, so the (uninterpreted) pow_fp must not be
+        -- emitted -- fold the exponent identity instead, or the
+        -- two sides spuriously differ.
+        name = "POW with runtime base and exponent 0",
+        code = [[
+local function f(a)
+  return a ^ 0
+end
+f(0.5); f(0.5); f(0.5); f(0.5)
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
