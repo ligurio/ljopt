@@ -716,6 +716,37 @@ end
     end
 end)
 
+-- `bit.rshift` is the logical shift right, so
+-- `(i >> 4) & 0x0fffffff` folds to `i >> 4` in the optimised
+-- trace. Modelling BSHR as an arithmetic shift (bvashr) breaks
+-- that identity for negative i: the unoptimised side masks the
+-- sign-extended value while the optimised one does not, and the
+-- pair spuriously sats. The band is what the optimiser folds
+-- away; without it both traces keep the same shift and the model
+-- bug stays hidden. BSHR must shift the low 32 bits logically.
+test:test("BSHR is a logical shift right", function(test)
+    test:plan(2)
+    local andk_shiftk = [[
+-- Bind bit.* to locals: a global lookup inside the trace emits
+-- HLOAD fun / metatable guards we do not model.
+local band = bit.band
+local rshift = bit.rshift
+do
+  local y = 0
+  for i = 1, 3 do
+    y = band(rshift(i, 4), 0x0fffffff)
+  end
+end
+]]
+    local formulas = ljopt.ir.traces_to_smt(andk_shiftk)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "BSHR trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "BSHR trace check.")
+    end
+end)
+
 test:test("Sandbox Lua chunk", function(test)
     test:plan(1)
     local overwrite_global = [[
