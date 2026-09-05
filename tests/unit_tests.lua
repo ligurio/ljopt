@@ -202,7 +202,7 @@ end)
 test:test("mark_narrowed_refs", function(test)
     local ir_passes = require("ljopt.ir_passes")
 
-    test:plan(3)
+    test:plan(7)
 
     local function ssa(n) return { _is_ssa = true, _v = n,
         is_ssa = function(self) return self._is_ssa end,
@@ -249,6 +249,29 @@ test:test("mark_narrowed_refs", function(test)
     }, ctx)
     test:is(ctx.te_stack.narrowed_refs[1], nil,
         "LE on stray ref not marked")
+
+    -- Overflow-guard chain:
+    -- SUBOV(SUBOV(SUBOV(SUBOV(0, i), 5), 7), 9).
+    -- The first guard takes the C-SLOAD directly, later ones
+    -- through derived int refs. All must be lifted (unlike the
+    -- LE chain). A single forward pass over SSA-ordered nodes
+    -- reaches arbitrarily deep chains, so no recursion is needed.
+    ctx = fresh_ctx()
+    ir_passes.mark_narrowed_refs({
+        node('SLOAD', 'int', 1, lit('#2'), lit('CI')),
+        node('SUBOV', 'int', 2, lit('#0'), ssa(1)),
+        node('SUBOV', 'int', 3, ssa(2), lit('#5')),
+        node('SUBOV', 'int', 4, ssa(3), lit('#7')),
+        node('SUBOV', 'int', 5, ssa(4), lit('#9')),
+    }, ctx)
+    test:is(ctx.te_stack.narrowed_refs[2], true,
+        "SUBOV on SLOAD-C marked")
+    test:is(ctx.te_stack.narrowed_refs[3], true,
+        "chained SUBOV guard lifted")
+    test:is(ctx.te_stack.narrowed_refs[4], true,
+        "multi-level chained SUBOV guard lifted")
+    test:is(ctx.te_stack.narrowed_refs[5], true,
+        "deeply chained SUBOV guard lifted")
 end)
 
 local LOOP_CHUNK = [[
