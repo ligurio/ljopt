@@ -34,15 +34,31 @@ function IRNodeBinOpNum:to_smt_lib(ctx)
         self.op_str, maybe_round, left_op, right_op
     )
 
+    local axiom = ''
     if self.const_fn then
         local lc = utils.resolve_const(self:get_left_op(), ctx)
         local rc = utils.resolve_const(self:get_right_op(), ctx)
         if lc ~= nil and rc ~= nil then
-            ctx.const_nums[self:get_ssa_reference()] = self.const_fn(lc, rc)
+            local res = self.const_fn(lc, rc)
+            ctx.const_nums[self:get_ssa_reference()] = res
+            if self.uninterpreted then
+                -- LuaJIT folds an op of two constants to a KNUM
+                -- in the optimised trace. The solver cannot
+                -- evaluate an uninterpreted op, so pin it at
+                -- these arguments, as FPMATH and CALLN do.
+                axiom = ('\n(assert (= (%s %s %s) %s))'):format(
+                    self.op_str,
+                    arith_utils.const_num_to_smt_fp(lc),
+                    arith_utils.const_num_to_smt_fp(rc),
+                    arith_utils.const_num_to_smt_fp(res)
+                )
+            end
         end
     end
 
-    return ctx.op_stack:store(self:get_ssa_reference(), self:get_type(), data)
+    return ctx.op_stack:store(
+        self:get_ssa_reference(), self:get_type(), data
+    ) .. axiom
 end
 
 function IRNodeBinOpInt:to_smt_lib(ctx)

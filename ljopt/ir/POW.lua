@@ -7,6 +7,7 @@ local impls = {}
 impls.IRNodePOWNum = {
     op_str = 'pow_fp',
     ignore_rounding = true,
+    uninterpreted = true,
     const_fn = function(a, b) return a ^ b end,
 }
 ir_node.extended(impls.IRNodePOWNum, bin_op.BinOpNum)
