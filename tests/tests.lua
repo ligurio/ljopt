@@ -837,6 +837,34 @@ end
     end
 end)
 
+-- string.char with a non-constant code still yields a single
+-- character, and the optimised trace folds `#c` to 1. TOSTR must
+-- not fall back to a decimal tostr_num for such a code (that is
+-- multi-digit for codes >= 100): model it as an opaque
+-- one-character string.
+test:test("TOSTR CHAR with a non-constant code", function(test)
+    test:plan(2)
+    local char_rt = [[
+-- Bind string.char to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local char = string.char
+local function f(c)
+    return #char(c)
+end
+-- 65 is multi-digit in decimal ("65", length 2), unlike the
+-- single character string.char(65), so a wrong TOSTR model fails.
+f(65); f(65); f(65); f(65)
+]]
+    local formulas = ljopt.ir.traces_to_smt(char_rt)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true,
+            "TOSTR CHAR non-const trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "TOSTR CHAR non-const trace check.")
+    end
+end)
+
 test:test("Sandbox Lua chunk", function(test)
     test:plan(1)
     local overwrite_global = [[
