@@ -569,6 +569,26 @@ end
 f(); f(); f(); f()
 ]],
         ins = {},
+    }, {
+        -- `bit.tobit(0xffffffff)` wraps to 32 bits (result -1),
+        -- which a bounded fp.to_sbv cannot express for a value
+        -- above INT32_MAX: the SMT conversion is undefined there,
+        -- so the unoptimised side becomes unconstrained while the
+        -- optimised one folds to -1. Fold constant tobit operands
+        -- with the real bit.tobit.
+        name = "TOBIT of a constant above INT32_MAX",
+        code = [[
+-- Bind bit.tobit to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local tobit = bit.tobit
+do
+  local y
+  for _ = 1, 3 do
+    y = tobit(0xffffffff)
+  end
+end
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
