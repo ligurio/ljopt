@@ -122,7 +122,7 @@ local function parsed_and_checked(label, formulas, n_traces)
     return res
 end
 
-test:plan(15)
+test:plan(16)
 
 test:test("smt_module", function(test)
     test:plan(2)
@@ -588,6 +588,30 @@ end
         "FSTORE/FREF trace parse.")
     test:is(formula ~= nil and smt:check(formula) == smt.result.UNSAT,
         true, "FSTORE/FREF trace check.")
+end)
+
+-- A `^` of two loop-invariant constants is pre-folded to a KNUM
+-- in the optimised trace, while the unoptimised trace keeps a POW
+-- node. `pow_fp` is uninterpreted, so the POW must be folded to
+-- the same literal here -- otherwise the two sides compare an
+-- unconstrained value against the folded constant and the check
+-- spuriously sats.
+test:test("POW of constants across optimizations", function(test)
+    test:plan(2)
+    local const_pow = [[
+local function f()
+  local a, b = 23, 11
+  return a ^ b
+end
+f(); f(); f(); f()
+]]
+    local formulas = ljopt.ir.traces_to_smt(const_pow)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "const POW trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "const POW trace check.")
+    end
 end)
 
 test:test("Sandbox Lua chunk", function(test)
