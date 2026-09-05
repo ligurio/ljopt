@@ -494,6 +494,23 @@ end
             {type = "p32", name = "FREF"},
             {type = "tab", name = "FSTORE"},
         },
+    }, {
+        -- A `^` of two loop-invariant constants is pre-folded to
+        -- a KNUM in the optimised trace, while the unoptimised
+        -- trace keeps a POW node. `pow_fp` is uninterpreted, so
+        -- the POW must be folded to the same literal here --
+        -- otherwise the two sides compare an unconstrained value
+        -- against the folded constant and the check spuriously
+        -- sats.
+        name = "POW of constants across optimizations",
+        code = [[
+local function f()
+  local a, b = 23, 11
+  return a ^ b
+end
+f(); f(); f(); f()
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
