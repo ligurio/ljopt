@@ -690,6 +690,25 @@ do
 end
 ]],
         ins = {},
+    }, {
+        -- string.char with a non-constant code still yields a
+        -- single character, and the optimised trace folds `#c` to
+        -- 1. TOSTR must not fall back to a decimal tostr_num for
+        -- such a code (that is multi-digit for codes >= 100):
+        -- model it as an opaque one-character string.
+        name = "TOSTR CHAR with a non-constant code",
+        code = [[
+-- Bind string.char to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local char = string.char
+local function f(c)
+    return #char(c)
+end
+-- 65 is multi-digit in decimal ("65", length 2), unlike the
+-- single character string.char(65), so a wrong TOSTR model fails.
+f(65); f(65); f(65); f(65)
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
