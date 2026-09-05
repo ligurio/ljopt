@@ -689,6 +689,33 @@ f(); f(); f(); f()
     end
 end)
 
+-- `bit.tobit(0xffffffff)` wraps to 32 bits (result -1), which a
+-- bounded fp.to_sbv cannot express for a value above INT32_MAX:
+-- the SMT conversion is undefined there, so the unoptimised side
+-- becomes unconstrained while the optimised one folds to -1.
+-- Fold constant tobit operands with the real bit.tobit.
+test:test("TOBIT of a constant above INT32_MAX", function(test)
+    test:plan(2)
+    local tobit_const = [[
+-- Bind bit.tobit to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local tobit = bit.tobit
+do
+  local y
+  for _ = 1, 3 do
+    y = tobit(0xffffffff)
+  end
+end
+]]
+    local formulas = ljopt.ir.traces_to_smt(tobit_const)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "TOBIT const trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "TOBIT const trace check.")
+    end
+end)
+
 test:test("Sandbox Lua chunk", function(test)
     test:plan(1)
     local overwrite_global = [[
