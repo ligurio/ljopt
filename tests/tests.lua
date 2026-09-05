@@ -589,6 +589,30 @@ do
 end
 ]],
         ins = {},
+    }, {
+        -- `bit.rshift` is the logical shift right, so `(i >> 4) &
+        -- 0x0fffffff` folds to `i >> 4` in the optimised trace.
+        -- Modelling BSHR as an arithmetic shift (bvashr) breaks
+        -- that identity for negative i: the unoptimised side
+        -- masks the sign-extended value while the optimised one
+        -- does not, and the pair spuriously sats. The band is
+        -- what the optimiser folds away; without it both traces
+        -- keep the same shift and the model bug stays hidden.
+        -- BSHR must shift the low 32 bits logically.
+        name = "BSHR is a logical shift right",
+        code = [[
+-- Bind bit.* to locals: a global lookup inside the trace emits
+-- HLOAD fun / metatable guards we do not model.
+local band = bit.band
+local rshift = bit.rshift
+do
+  local y = 0
+  for i = 1, 3 do
+    y = band(rshift(i, 4), 0x0fffffff)
+  end
+end
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
