@@ -550,6 +550,25 @@ end
         ins = {
             {type = "int", name = "SUBOV"},
         },
+    }, {
+        -- `string.char(65)` compiles to a `str TOSTR <65> CHAR`
+        -- node whose mode (CHAR) must not be treated as the
+        -- decimal tostr_num: char 65 is the single-character
+        -- string "A" (length 1), not "65". The optimised trace
+        -- folds `#s` to 1, so a wrong CHAR model leaves the
+        -- unoptimised side at length 2 and the pair spuriously
+        -- sats.
+        name = "TOSTR CHAR (string.char) across optimizations",
+        code = [[
+-- Bind string.char to a local: a global lookup inside the
+-- trace emits HLOAD fun / metatable guards we do not model.
+local char = string.char
+local function f()
+    return #char(65)
+end
+f(); f(); f(); f()
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
