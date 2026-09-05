@@ -613,6 +613,30 @@ do
 end
 ]],
         ins = {},
+    }, {
+        -- When the loop counter is narrowed, `tostring(i)`
+        -- records as `str TOSTR <int> INT` over an int-val cell.
+        -- TOSTR must convert that int to fp (as a num.int CONV
+        -- does) before applying tostr_num: reading the int cell
+        -- with get-fp yields an unconstrained value, so
+        -- `tonumber(tostring(i))` no longer round-trips to i on
+        -- the opt side and the pair spuriously sats. tonumber()
+        -- is needed to bring the string back into a numeric
+        -- snapshot where the wrong conversion is observable.
+        name = "TOSTR INT of a narrowed operand",
+        code = [[
+-- Bind tostring/tonumber to locals: a global lookup inside the
+-- trace emits HLOAD fun / metatable guards we do not model.
+local tostring = tostring
+local tonumber = tonumber
+do
+  local y = 0
+  for i = 1, 3 do
+    y = tonumber(tostring(i))
+  end
+end
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
