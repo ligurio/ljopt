@@ -3,6 +3,10 @@ local bin_op = require('ljopt.ir.BinOp')
 local ir_node = require('ljopt.ir.ir_node_base')
 local utils = require('ljopt.utils')
 
+-- SMT-LIB representation of the FP constant 1.0, used by the
+-- x^1, 1^x and x^0 identities below.
+local FP_ONE = arith_utils.const_num_to_smt_fp(1)
+
 local impls = {}
 
 impls.IRNodePOWNum = {
@@ -44,7 +48,7 @@ function impls.IRNodePOWNum:to_smt_lib(ctx)
         ctx.const_nums[ssa_ref] = 1
         return ctx.op_stack:store(
             ssa_ref, self:get_type(),
-            '((_ to_fp 11 53) #x3ff0000000000000)'
+            FP_ONE
         )
     end
     if lc ~= nil and rc ~= nil then
@@ -60,6 +64,19 @@ function impls.IRNodePOWNum:to_smt_lib(ctx)
         return ctx.op_stack:store(
             ssa_ref, self:get_type(),
             arith_utils.const_num_to_smt_fp(p)
+        )
+    end
+    if rc == 0 then
+        -- x^0 = 1. LuaJIT FOLD rewrites the POW away in the
+        -- optimised trace, leaving a constant on the opt side.
+        -- This is an exact identity. Do not extend this to
+        -- x^2 -> x*x: pow(x, 2) and x*x can disagree, and
+        -- modelling the fold here would mask that LuaJIT bug
+        -- instead of reporting it.
+        ctx.const_nums[ssa_ref] = 1
+        return ctx.op_stack:store(
+            ssa_ref, self:get_type(),
+            FP_ONE
         )
     end
     return bin_op.BinOpNum.to_smt_lib(self, ctx)
