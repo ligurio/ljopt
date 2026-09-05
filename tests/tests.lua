@@ -637,6 +637,59 @@ do
 end
 ]],
         ins = {},
+    }, {
+        -- 32-bit shifts are defined modulo 32 (the count is
+        -- masked to 5 bits). The optimised trace normalises a
+        -- shift by 33/35 to a shift by 1/3, while the unoptimised
+        -- one keeps the raw count; the model must mask it too, or
+        -- a negative operand shifts the sign-extended 64-bit
+        -- value incorrectly and the pair spuriously sats. bnot()
+        -- supplies a negative operand for arshift. Each shift is
+        -- a separate entry so three iterations are enough to
+        -- record its trace.
+        name = "lshift with a count >= 32",
+        code = [[
+-- Bind bit.lshift to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local lshift = bit.lshift
+do
+  local y
+  for i = 1, 3 do
+    y = lshift(i, 33)
+  end
+end
+]],
+        ins = {},
+    }, {
+        name = "rshift with a count >= 32",
+        code = [[
+-- Bind bit.rshift to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local rshift = bit.rshift
+do
+  local y
+  for i = 1, 3 do
+    y = rshift(i, 35)
+  end
+end
+]],
+        ins = {},
+    }, {
+        name = "arshift with a count >= 32",
+        code = [[
+-- Bind bit.arshift and bit.bnot to locals: global lookups
+-- inside the trace emit HLOAD fun / metatable guards we do
+-- not model.
+local arshift = bit.arshift
+local bnot = bit.bnot
+do
+  local y
+  for i = 1, 3 do
+    y = arshift(bnot(i), 35)
+  end
+end
+]],
+        ins = {},
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
