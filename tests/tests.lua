@@ -716,6 +716,34 @@ end
     end
 end)
 
+-- A non-constant tobit operand can sit at the INT32 boundary in
+-- the model (the loop counter is unconstrained, e.g. i + 1 ==
+-- 2^31). A bare 32-bit fp.to_sbv is undefined there; round to a
+-- 64-bit integer first, then wrap the low 32 bits like bit.tobit
+-- does.
+test:test("TOBIT of a non-constant value at the INT32 boundary",
+function(test)
+    test:plan(2)
+    local tobit_rt = [[
+-- Bind bit.tobit to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local tobit = bit.tobit
+do
+  local y
+  for i = 1, 3 do
+    y = tobit(i + 1)
+  end
+end
+]]
+    local formulas = ljopt.ir.traces_to_smt(tobit_rt)
+    for _, formula in pairs(formulas) do
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+        test:is(smt:parse(formula), true, "TOBIT non-const trace parse.")
+        test:is(smt:check(formula), smt.result.UNSAT,
+            "TOBIT non-const trace check.")
+    end
+end)
+
 -- `bit.rshift` is the logical shift right, so
 -- `(i >> 4) & 0x0fffffff` folds to `i >> 4` in the optimised
 -- trace. Modelling BSHR as an arithmetic shift (bvashr) breaks
