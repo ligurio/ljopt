@@ -590,6 +590,25 @@ end
 ]],
         ins = {},
     }, {
+        -- A non-constant tobit operand can sit at the INT32
+        -- boundary in the model (the loop counter is
+        -- unconstrained, e.g. i + 1 == 2^31). A bare 32-bit
+        -- fp.to_sbv is undefined there; round to a 64-bit integer
+        -- first, then wrap the low 32 bits like bit.tobit does.
+        name = "TOBIT of a non-constant value at the INT32 boundary",
+        code = [[
+-- Bind bit.tobit to a local: a global lookup inside the trace
+-- emits HLOAD fun / metatable guards we do not model.
+local tobit = bit.tobit
+do
+  local y
+  for i = 1, 3 do
+    y = tobit(i + 1)
+  end
+end
+]],
+        ins = {},
+    }, {
         -- `bit.rshift` is the logical shift right, so `(i >> 4) &
         -- 0x0fffffff` folds to `i >> 4` in the optimised trace.
         -- Modelling BSHR as an arithmetic shift (bvashr) breaks
@@ -709,6 +728,7 @@ end
 f(65); f(65); f(65); f(65)
 ]],
         ins = {},
+    },
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
@@ -735,7 +755,7 @@ foo(1.5)
             {type = "int", name = "BROL"},
         },
 ]]
-    }}
+    }
     test:plan(2 * #srcs)
 
     local unroll_n = ljopt_config.get_loop_unroll_limit()
