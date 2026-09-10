@@ -607,6 +607,10 @@ function SMTContext:new(vm_stack_type, op_stack_type)
     -- are narrowing preconditions and lift to top-level asserts
     -- (see TEStackBV.store).
     self.te_stack.narrowed_refs = {}
+    -- Buffer index last touched by a BUFHDR, used to model the
+    -- global temporary buffer clobbered by lj_serialize_encode
+    -- (see ir/CALLA.lua).
+    self.string_buf_idx = nil
 
     return self
 end
@@ -619,6 +623,7 @@ function SMTContext:restart()
     self.const_tabs = {}
     self.const_tabs_by_slot = {}
     self.te_stack.narrowed_refs = {}
+    self.string_buf_idx = nil
 end
 
 return {
