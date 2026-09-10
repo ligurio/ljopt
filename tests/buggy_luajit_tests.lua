@@ -171,7 +171,9 @@ local function reproduce_bug_in_popen(filename, err_msg, jit_options)
         progname(arg), table.concat(options, " "), coverage.cwd(), filename)
     local output = run_shell_command(cmd)
     if buggy_build then
-       return string.match(output, err_msg) ~= nil
+       -- Match literally: err_msg may contain Lua pattern magic
+       -- characters, e.g. parentheses in the #994 assert message.
+       return string.find(output, err_msg, 1, true) ~= nil
     end
     return true
 end
@@ -386,7 +388,8 @@ function(test)
     test:plan(2)
     local filename = "lj_994.lua"
     test:ok(reproduce_bug_in_popen(filename,
-        "TNEW load forwarding was successful"), "reproduce in runtime")
+        "TDUP load forwarding (primitive types) was successful"),
+        "reproduce in runtime")
     test:skip("reproduce with SMT")
 end)
 

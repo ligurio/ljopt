@@ -24,7 +24,7 @@ for _ = 1, 5 do
   -- Swap table loaded by SLOAD to the created via TNEW.
   slot = _ % 2 ~= 0 and stored_tab or {}
 end
-assert(result, nil, 'TNEW load forwarding was successful')
+assert(result == nil, 'TNEW load forwarding was successful')
 
 -- TDUP.
 for _ = 1, 5 do
@@ -37,7 +37,7 @@ for _ = 1, 5 do
   -- type.
   slot = _ % 2 ~= 0 and stored_tab or {true}
 end
-assert(result, true, 'TDUP load forwarding was successful')
+assert(result == true, 'TDUP load forwarding was successful')
 
 -- TDUP, primitive types.
 for i = 1, 5 do
@@ -50,4 +50,4 @@ for i = 1, 5 do
   -- (primitive types).
   slot = i % 2 ~= 0 and {false} or {true}
 end
-assert(result, true, 'TDUP load forwarding (primitive types) was successful')
+assert(result == true, 'TDUP load forwarding (primitive types) was successful')
