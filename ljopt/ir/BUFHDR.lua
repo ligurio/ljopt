@@ -21,10 +21,11 @@ function impls.IRNodeBUFHDRP32:to_smt_lib(ctx)
         -- Track the empty initial buffer content for
         -- const-folding through BUFPUT/BUFSTR/STRTO.
         ctx.const_strs[ssa_ref] = ''
-        return ('%s\n%s\n%s'):format(
+        return ('%s\n%s\n%s\n%s'):format(
             ctx.mem_stack:store_index(
                 idx, slot_id, arith_utils.const_str_to_smt_str(''), op_type.STR
             ),
+            ctx.te_stack:store(ssa_ref, 'true'),
             ctx.op_stack:store(ssa_ref, op_type.TAB, tostring(idx)),
             init
         )
@@ -39,7 +40,10 @@ function impls.IRNodeBUFHDRP32:to_smt_lib(ctx)
         if src_const ~= nil then
             ctx.const_strs[ssa_ref] = src_const
         end
-        return ctx.op_stack:store(ssa_ref, op_type.TAB, idx)
+        return ('%s\n%s'):format(
+            ctx.te_stack:store(ssa_ref, 'true'),
+            ctx.op_stack:store(ssa_ref, op_type.TAB, idx)
+        )
     else
         utils.unreachable('is_implemented should have returned false.')
     end

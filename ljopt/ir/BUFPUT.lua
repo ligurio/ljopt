@@ -34,8 +34,9 @@ function impls.IRNodeBUFPUTP32:to_smt_lib(ctx)
         ctx.const_strs[ssa_ref] = buf_const .. right_const
     end
 
-    return ('%s\n%s'):format(
+    return ('%s\n%s\n%s'):format(
         ctx.mem_stack:store_index(idx, slot_id, res, op_type.STR),
+        ctx.te_stack:store(ssa_ref, 'true'),
         ctx.op_stack:store(ssa_ref, op_type.TAB, idx)
     )
 end
