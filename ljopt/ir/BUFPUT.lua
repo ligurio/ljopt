@@ -8,6 +8,8 @@ local impls = {}
 
 impls.IRNodeBUFPUTP32 = {}
 ir_node.extended(impls.IRNodeBUFPUTP32, ir_node.ir_node_base)
+-- GC64 builds use 64-bit buffer pointers.
+impls.IRNodeBUFPUTP64 = impls.IRNodeBUFPUTP32
 
 function impls.IRNodeBUFPUTP32:to_smt_lib(ctx)
     local ref = self:get_left_op()

@@ -8,6 +8,8 @@ local impls = {}
 
 impls.IRNodeBUFHDRP32 = {}
 ir_node.extended(impls.IRNodeBUFHDRP32, ir_node.ir_node_base)
+-- GC64 builds use 64-bit buffer pointers.
+impls.IRNodeBUFHDRP64 = impls.IRNodeBUFHDRP32
 
 function impls.IRNodeBUFHDRP32:to_smt_lib(ctx)
     local mode = self:get_right_op()
