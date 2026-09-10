@@ -11,8 +11,16 @@ LUA_PATH_ROCKS=$(shell luarocks path --lr-path)
 LUA_PATH="${LUA_PATH_ROCKS};./?/init.lua;;"
 
 # Don't forget to update the commit hash in .envrc.
+LUAJIT_REPO ?= https://github.com/tarantool/luajit
 LUAJIT_TAG ?= ab1477848bcdeaf667c34f87755a11015c81ac8a
+LUAJIT_BUGGY_REPO ?= https://github.com/tarantool/luajit
 LUAJIT_BUGGY_TAG ?= 203a98682e925d3740291db26184b8a847857943~
+# Upstream LuaJIT pair used by upstream-only regression tests (e.g.
+# LuaJIT#799). The buggy one is the parent of the fix, the fixed one
+# is the fix commit itself.
+LUAJIT_UPSTREAM_REPO ?= https://github.com/LuaJIT/LuaJIT
+LUAJIT_UPSTREAM_BUGGY_TAG ?= c929efc0395296a6a1c70c572b2df71bdfca966f
+LUAJIT_UPSTREAM_FIXED_TAG ?= 5935564c3bd0d807327e94f916abf826f5c4bb70
 # Extra flags passed to CMake when building LuaJIT, e.g.
 # `-DLUAJIT_NUMMODE=2` to build a DUALNUM variant.
 LUAJIT_CMAKE_FLAGS ?=
@@ -34,6 +42,8 @@ export LJOPT_LOOP_UNROLL_N
 BUILD_DIR := $(PROJECT_DIR)/build
 LUA_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
 LUA_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
+LUA_UPSTREAM_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_BUGGY_TAG)/src/luajit
+LUA_UPSTREAM_FIXED_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_FIXED_TAG)/src/luajit
 
 CLEANUP_FILES  = ${LUACOV_STATS}
 CLEANUP_FILES += ${LUACOV_REPORT}
@@ -42,32 +52,49 @@ CLEANUP_FILES += ${BUILD_DIR}
 all: check test
 
 
-# @1 - commit to build LuaJIT on
-# @2 - extra CMake flags (e.g. -DLUAJIT_NUMMODE=2 for DUALNUM)
+# @1 - LuaJIT repository URL
+# @2 - commit to build LuaJIT on
+# @3 - build directory
+# @4 - build system: "cmake" (tarantool fork) or "make" (upstream)
+# @5 - extra CMake flags (e.g. -DLUAJIT_NUMMODE=2 for DUALNUM)
 define build_luajit
-	@if [ ! -d "$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX)" ]; then \
-		git clone https://github.com/tarantool/luajit \
-			$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX); \
+	@if [ ! -d "$(3)" ]; then \
+		git clone $(1) $(3); \
 	fi
-	@cd $(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX) && \
-		echo "Reset to $(1)..." && \
-		git reset --hard $(1) && \
+	@cd $(3) && \
+		echo "Reset to $(2)..." && \
+		git reset --hard $(2) && \
 		echo "Applying patches..." && \
 		git apply $(PROJECT_DIR)/lua_patches/*.patch && \
-		cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX) $(2) && \
-		echo "Building..." && \
-		$(MAKE) install
+		if [ "$(4)" = "cmake" ]; then \
+			cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=$(3) $(5) && \
+			echo "Building..." && \
+			$(MAKE) install; \
+		else \
+			echo "Building..." && \
+			$(MAKE) -j$(shell nproc); \
+		fi
 endef
 
 $(LUA_BIN):
 	@echo "Building LuaJIT $(LUAJIT_TAG)"
-	$(call build_luajit,$(LUAJIT_TAG),$(LUAJIT_CMAKE_FLAGS))
+	$(call build_luajit,$(LUAJIT_REPO),$(LUAJIT_TAG),$(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX),cmake,$(LUAJIT_CMAKE_FLAGS))
 
 $(LUA_BUGGY_BIN):
 	@echo "Building buggy LuaJIT $(LUAJIT_BUGGY_TAG)"
-	$(call build_luajit,$(LUAJIT_BUGGY_TAG),$(LUAJIT_CMAKE_FLAGS))
+	$(call build_luajit,$(LUAJIT_BUGGY_REPO),$(LUAJIT_BUGGY_TAG),$(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX),cmake,$(LUAJIT_CMAKE_FLAGS))
+
+$(LUA_UPSTREAM_BUGGY_BIN):
+	@echo "Building upstream buggy LuaJIT $(LUAJIT_UPSTREAM_BUGGY_TAG)"
+	$(call build_luajit,$(LUAJIT_UPSTREAM_REPO),$(LUAJIT_UPSTREAM_BUGGY_TAG),$(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_BUGGY_TAG),make,)
+
+$(LUA_UPSTREAM_FIXED_BIN):
+	@echo "Building upstream fixed LuaJIT $(LUAJIT_UPSTREAM_FIXED_TAG)"
+	$(call build_luajit,$(LUAJIT_UPSTREAM_REPO),$(LUAJIT_UPSTREAM_FIXED_TAG),$(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_FIXED_TAG),make,)
 
 build: $(LUA_BIN)
+
+build-upstream: $(LUA_UPSTREAM_BUGGY_BIN) $(LUA_UPSTREAM_FIXED_BIN)
 
 deps:
 	@echo "Setup dependencies"
@@ -101,6 +128,18 @@ test-buggy: $(LUA_BUGGY_BIN) $(LUA_BIN)
 	@echo "Run buggy LuaJIT tests on current version"
 	LUA_PATH=$(LUA_PATH) $(LUA_BIN) $(PROJECT_DIR)/tests/buggy_luajit_tests.lua
 
+# Upstream-only bugs (e.g. LuaJIT#799) need a LuaJIT that ships
+# string.buffer, so they are checked against a dedicated upstream pair.
+# The in-tree build has no installed jit.* Lua modules, so add its
+# src/ directory to LUA_PATH.
+UPSTREAM_BUGGY_PATH = $(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_BUGGY_TAG)/src/?.lua
+UPSTREAM_FIXED_PATH = $(BUILD_DIR)/luajit_$(LUAJIT_UPSTREAM_FIXED_TAG)/src/?.lua
+test-upstream: $(LUA_UPSTREAM_BUGGY_BIN) $(LUA_UPSTREAM_FIXED_BIN)
+	@echo "Run upstream buggy LuaJIT tests on buggy version"
+	BUGGY_BUILD=1 LUA_PATH="$(UPSTREAM_BUGGY_PATH);$(LUA_PATH_ROCKS);./?/init.lua;;" $(LUA_UPSTREAM_BUGGY_BIN) $(PROJECT_DIR)/tests/buggy_luajit_tests_upstream.lua
+	@echo "Run upstream buggy LuaJIT tests on current version"
+	LUA_PATH="$(UPSTREAM_FIXED_PATH);$(LUA_PATH_ROCKS);./?/init.lua;;" $(LUA_UPSTREAM_FIXED_BIN) $(PROJECT_DIR)/tests/buggy_luajit_tests_upstream.lua
+
 $(LUACOV_STATS):
 	LJOPT_COVERAGE=1 $(MAKE) test
 
@@ -117,5 +156,6 @@ coverage: $(LUACOV_STATS)
 clean:
 	@rm -rf ${CLEANUP_FILES}
 
-.PHONY: test test-buggy install coverage
+.PHONY: test test-buggy test-upstream install coverage
 .PHONY: luacheck check deps
+.PHONY: build build-upstream

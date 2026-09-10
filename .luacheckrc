@@ -39,6 +39,14 @@ files["tests/*tests.lua"] = {
     }
 }
 
+files["tests/buggy_luajit_tests_upstream.lua"] = {
+    ignore = {
+        -- Shadowing an upvalue.
+        "431",
+    },
+    max_comment_line_length = 105,
+}
+
 include_files = {
     '.luacheckrc',
     '*.rockspec',
