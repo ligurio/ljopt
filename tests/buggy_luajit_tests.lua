@@ -387,8 +387,16 @@ test:test(
 function(test)
     test:plan(2)
     local filename = "lj_994.lua"
+    -- The reproducer needs side traces to kick in only after the
+    -- default number of taken exits (10); the `-Ohotexit=1` default
+    -- of reproduce_bug_in_popen suppresses it.
+    -- The failing assertion depends on the number mode: in
+    -- single-number mode the primitive-types check fails, while in
+    -- DUALNUM the earlier TDUP check fails first, so match their
+    -- common prefix.
     test:ok(reproduce_bug_in_popen(filename,
-        "TDUP load forwarding (primitive types) was successful"),
+        "TDUP load forwarding",
+        {"-Ohotexit=10"}),
         "reproduce in runtime")
     test:skip("reproduce with SMT")
 end)
