@@ -21,6 +21,9 @@ local test = require("tests.tap").test("ljopt")
 -- hotexit=1 (see ljopt.ir_smtlib).
 
 local ffi = require("ffi")
+-- Buffer and temporary-reference IR nodes carry the pointer-width
+-- type: p32 on 32-bit-pointer builds, p64 on GC64 builds.
+local ptr_type = ffi.abi("gc64") and "p64" or "p32"
 local expected_dualnum = os.getenv("LUAJIT_DUALNUM")
 if expected_dualnum ~= nil then
     local actual_dualnum = ffi.abi("dualnum") and "1" or "0"
@@ -1219,9 +1222,9 @@ foo("hello", " world")
 foo("hello", " world")
 ]],
         ins = {
-            {type = "p32", name = "BUFHDR"},
-            {type = "p32", name = "BUFPUT"},
-            {type = "p32", name = "BUFPUT"},
+            {type = ptr_type, name = "BUFHDR"},
+            {type = ptr_type, name = "BUFPUT"},
+            {type = ptr_type, name = "BUFPUT"},
             {type = "str", name = "BUFSTR"},
         },
     }, {
@@ -1238,13 +1241,13 @@ foo("a", "b", "c")
 ]],
         opt = "jit.opt.start(3, 'hotloop=1', 'hotexit=1', '-narrow')",
         ins = {
-            {type = "p32", name = "BUFHDR",
+            {type = ptr_type, name = "BUFHDR",
                 right_op = op_type.new("lit", "RESET")},
-            {type = "p32", name = "BUFPUT"},
-            {type = "p32", name = "BUFPUT"},
-            {type = "p32", name = "BUFHDR",
+            {type = ptr_type, name = "BUFPUT"},
+            {type = ptr_type, name = "BUFPUT"},
+            {type = ptr_type, name = "BUFHDR",
                 right_op = op_type.new("lit", "APPEND")},
-            {type = "p32", name = "BUFPUT"},
+            {type = ptr_type, name = "BUFPUT"},
             {type = "str", name = "BUFSTR"},
         },
     }, {
