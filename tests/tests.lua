@@ -4,6 +4,7 @@
 
 local ljopt = require("ljopt")
 local ljopt_config = require("ljopt.config")
+local runtime = require("ljopt.runtime")
 local smt = require("ljopt.smtlib2").new()
 local ir_dump_utils = require("ljopt.ir_dump_utils")
 local smt_constants = require("ljopt.smt_constants")
@@ -900,8 +901,7 @@ end
 for k = 1, 100 do foo(200) end
 ]]
 
-    local function trace_id_set(opt)
-        local exec_records = ljopt.ir.record(narrowing, opt)
+    local function trace_id_set(exec_records)
         local ids = {}
         for id in pairs(exec_records) do
             ids[id] = true
@@ -912,9 +912,12 @@ for k = 1, 100 do foo(200) end
     local strict_mode = ljopt_config.is_strict_mode()
     ljopt_config.set_strict_mode(false)
 
-    local unopt = trace_id_set("jit.opt.start(0, 'hotloop=1', 'hotexit=1')")
     -- Narrowing left enabled on purpose - that's the whole point.
-    local opt = trace_id_set("jit.opt.start(3, 'hotloop=1', 'hotexit=1')")
+    local rec_unopt, rec_opt = runtime.record_both(narrowing,
+        "jit.opt.start(0, 'hotloop=1', 'hotexit=1')",
+        "jit.opt.start(3, 'hotloop=1', 'hotexit=1')")
+    local unopt = trace_id_set(rec_unopt)
+    local opt = trace_id_set(rec_opt)
 
     ljopt_config.set_strict_mode(strict_mode)
 
@@ -1855,6 +1858,31 @@ m()
                 right_op = op_type.new("lit", "func.env")
             },
         },
+    }, {
+        -- The calls of f() use up hot counters, so some writers
+        -- are recorded on their first call, which creates the
+        -- global. Both levels must do that for the same writers.
+        -- See: https://github.com/ligurio/ljopt/issues/96
+        name = "first write to global variable (LJOPT#96)",
+        code = "v = 1\n"
+            .. ("do local function f() return v end f() end\n"):rep(128)
+            .. [[
+do local function m() v1 = 1 return v1 end m() m() m() m() end
+do local function m() v2 = 1 return v2 end m() m() m() m() end
+do local function m() v3 = 1 return v3 end m() m() m() m() end
+do local function m() v4 = 1 return v4 end m() m() m() m() end
+do local function m() v5 = 1 return v5 end m() m() m() m() end
+do local function m() v6 = 1 return v6 end m() m() m() m() end
+do local function m() v7 = 1 return v7 end m() m() m() m() end
+do local function m() v8 = 1 return v8 end m() m() m() m() end
+]],
+        ins = {
+            {type = "fun", name = "SLOAD"},
+            {type = "tab", name = "FLOAD",
+                right_op = op_type.new("lit", "func.env")
+            },
+        },
+        n_traces = 9,
     }, {
         name = "read string global variable",
         code = [[
