@@ -193,10 +193,15 @@ function impls.IRNodeFLOADTab:to_smt_lib(ctx)
     local data = ctx.mem_stack:load_index(
         parent_ptr, field_hash, op_type.TAB
     )
-    return ('(assert ((_ is tab-val) %s))\n%s'):format(
-        raw_cell,
-        ctx.op_stack:store(ssa_ref, op_type.TAB, data)
-    )
+    local store = ctx.op_stack:store(ssa_ref, op_type.TAB, data)
+    -- func.env is always a table, but tab.meta may hold nil after
+    -- setmetatable(t, nil), so only the former is a tab-val.
+    if right_op_str == 'func.env' then
+        return ('(assert ((_ is tab-val) %s))\n%s'):format(
+            raw_cell, store
+        )
+    end
+    return store
 end
 
 impls.IRNodeFLOADP32 = {}
