@@ -473,6 +473,27 @@ end
             {type = "p32", name = "FREF"},
             {type = "tab", name = "FSTORE"},
         },
+    }, {
+        -- setmetatable(t, nil) removes the metatable: the
+        -- recorder emits FSTORE of tab.meta with a NULL source,
+        -- not an SSA table, which must be modelled as a nil
+        -- store, not a table reference.
+        name = "FSTORE of tab.meta with nil",
+        strict = false,
+        code = [[
+local setmetatable = setmetatable
+do
+  local mt = {}
+  local t = setmetatable({}, mt)
+  for _ = 1, 3 do
+    setmetatable(t, nil)
+  end
+end
+]],
+        ins = {
+            {type = "p32", name = "FREF"},
+            {type = "tab", name = "FSTORE"},
+        },
 --[[
     }, {
 -- Fix BV <-> FP casts, now it's too slow:
