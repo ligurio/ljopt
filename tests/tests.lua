@@ -122,7 +122,7 @@ local function parsed_and_checked(label, formulas, n_traces)
     return res
 end
 
-test:plan(14)
+test:plan(15)
 
 test:test("smt_module", function(test)
     test:plan(2)
@@ -493,14 +493,11 @@ end)
 
 -- setmetatable compiles to `FREF`/`FSTORE` of the table's
 -- tab.meta field. Verify the store survives as a modelled node
--- (not NYI/dummy) in the recorded trace. A full -O0/-O3
--- equivalence check is not enabled here because the surrounding
--- metatable guards (EQ/NE on tab, TBAR) need `tab.hmask`, which
--- is deliberately unmodelled (issue #51). check_ins_present only
--- needs FREF/FSTORE to be real nodes; a NYI one would appear as
--- a `<op>dummy` opcode and would not match.
+-- (not NYI/dummy): check_ins_present needs FREF/FSTORE to be
+-- real nodes, a NYI one would appear as a `<op>dummy` opcode.
+-- The translated trace is then checked for equivalence (UNSAT),
+-- with the surrounding metatable guards relaxed (issue #51).
 test:test("FSTORE of tab.meta is modelled", function(test)
-    test:plan(1)
     local alias_alloc = [[
 -- Bind setmetatable/getmetatable/assert to locals: a global lookup
 -- inside the trace emits HLOAD fun / metatable guards we do not
@@ -524,12 +521,73 @@ end
     -- the check.
     local strict_mode = ljopt_config.is_strict_mode()
     ljopt_config.set_strict_mode(false)
-    local ok, err = check_ins_present(alias_alloc, {
+
+    local ins_ok, err = check_ins_present(alias_alloc, {
         {type = "p32", name = "FREF"},
         {type = "tab", name = "FSTORE"},
     })
+    local ok, formulas = pcall(recorded_formulas, alias_alloc)
     ljopt_config.set_strict_mode(strict_mode)
-    test:ok(ok, "FREF/FSTORE instructions are modelled: " .. (err or "ok"))
+
+    test:plan(4)
+    test:ok(ins_ok, "FREF/FSTORE instructions are modelled: "
+        .. (err or "ok"))
+    test:ok(ok, "metatable chunk translates")
+
+    local _, formula = next(formulas or {})
+    if formula ~= nil then
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+    end
+    test:is(formula ~= nil and smt:parse(formula) == true, true,
+        "FSTORE/FREF trace parse.")
+    test:is(formula ~= nil and smt:check(formula) == smt.result.UNSAT,
+        true, "FSTORE/FREF trace check.")
+end)
+
+-- setmetatable(t, nil) removes the metatable: the recorder emits
+-- FSTORE of tab.meta with a NULL source, not an SSA table, which
+-- must be modelled as a nil store, not a table reference.
+test:test("FSTORE of tab.meta with nil", function(test)
+    local code = [[
+local setmetatable = setmetatable
+local getmetatable = getmetatable
+local assert = assert
+do
+  local mt = {}
+  local t = setmetatable({}, mt)
+  for _ = 1, 3 do
+    setmetatable(t, nil)
+    assert(getmetatable(t) == nil)
+  end
+end
+]]
+    -- Disable strict mode: the surrounding metatable guards
+    -- (EQ/NE on tab, TBAR) are deliberately unmodelled (issue
+    -- #51), so they would be filtered as NYI instead of failing
+    -- the check.
+    local strict_mode = ljopt_config.is_strict_mode()
+    ljopt_config.set_strict_mode(false)
+
+    local ins_ok, err = check_ins_present(code, {
+        {type = "p32", name = "FREF"},
+        {type = "tab", name = "FSTORE"},
+    })
+    local ok, formulas = pcall(recorded_formulas, code)
+    ljopt_config.set_strict_mode(strict_mode)
+
+    test:plan(4)
+    test:ok(ins_ok, "FREF/FSTORE instructions are modelled: "
+        .. (err or "ok"))
+    test:ok(ok, "setmetatable(t, nil) chunk translates")
+
+    local _, formula = next(formulas or {})
+    if formula ~= nil then
+        formula = smt_constants.LJOPT_SMTLIB .. formula
+    end
+    test:is(formula ~= nil and smt:parse(formula) == true, true,
+        "FSTORE/FREF trace parse.")
+    test:is(formula ~= nil and smt:check(formula) == smt.result.UNSAT,
+        true, "FSTORE/FREF trace check.")
 end)
 
 test:test("Sandbox Lua chunk", function(test)
