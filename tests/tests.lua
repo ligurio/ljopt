@@ -12,6 +12,14 @@ local loop_unrolling = require("ljopt.loop_unrolling")
 local op_type = require("ljopt.ir.op_type")
 local test = require("tests.tap").test("ljopt")
 
+local ffi = require("ffi")
+local expected_dualnum = os.getenv("LUAJIT_DUALNUM")
+if expected_dualnum ~= nil then
+    local actual_dualnum = ffi.abi("dualnum") and "1" or "0"
+    assert(actual_dualnum == expected_dualnum,
+        "LuaJIT build mode does not match LUAJIT_DUALNUM")
+end
+
 -- NOOP when environment variable LJOPT_COVERAGE is undefined.
 require("tests.coverage").enable()
 

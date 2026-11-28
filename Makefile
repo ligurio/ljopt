@@ -21,9 +21,11 @@ LUAJIT_CMAKE_FLAGS ?=
 # the environment instead of probing LuaJIT internals.
 LUAJIT_DUALNUM := $(if $(findstring NUMMODE=2,$(LUAJIT_CMAKE_FLAGS)),1,0)
 export LUAJIT_DUALNUM
+# Keep single-number and DUALNUM builds in separate directories.
+LUAJIT_BUILD_SUFFIX := $(if $(filter 1,$(LUAJIT_DUALNUM)),-dualnum,)
 BUILD_DIR := $(PROJECT_DIR)/build
-LUA_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)/src/luajit
-LUA_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)/src/luajit
+LUA_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
+LUA_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
 
 CLEANUP_FILES  = ${LUACOV_STATS}
 CLEANUP_FILES += ${LUACOV_REPORT}
@@ -35,15 +37,16 @@ all: check test
 # @1 - commit to build LuaJIT on
 # @2 - extra CMake flags (e.g. -DLUAJIT_NUMMODE=2 for DUALNUM)
 define build_luajit
-	@if [ ! -d "$(BUILD_DIR)/luajit_$(1)" ]; then \
-		git clone https://github.com/tarantool/luajit $(BUILD_DIR)/luajit_$(1); \
+	@if [ ! -d "$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX)" ]; then \
+		git clone https://github.com/tarantool/luajit \
+			$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX); \
 	fi
-	@cd $(BUILD_DIR)/luajit_$(1) && \
+	@cd $(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX) && \
 		echo "Reset to $(1)..." && \
 		git reset --hard $(1) && \
 		echo "Applying patches..." && \
 		git apply $(PROJECT_DIR)/lua_patches/*.patch && \
-		cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=$(BUILD_DIR)/luajit_$(1) $(2) && \
+		cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=$(BUILD_DIR)/luajit_$(1)$(LUAJIT_BUILD_SUFFIX) $(2) && \
 		echo "Building..." && \
 		$(MAKE) install
 endef
