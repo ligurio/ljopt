@@ -122,7 +122,7 @@ local function parsed_and_checked(label, formulas, n_traces)
     return res
 end
 
-test:plan(12)
+test:plan(24)
 
 test:test("smt_module", function(test)
     test:plan(2)
