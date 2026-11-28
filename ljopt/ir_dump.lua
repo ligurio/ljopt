@@ -566,9 +566,12 @@ local function record(fn, opt, is_debug_mode)
   if opt == nil then
       opt = "jit.opt.start(0, 'hotloop=1', 'hotexit=1')"
   end
-  assert(load(opt))()
-
+  -- Attach the dump handlers before applying the options:
+  -- jit.opt.start(..., 'hotloop=N', ...) resets the hot counters,
+  -- and any Lua code run after that reset can consume a counter
+  -- slot and change which root trace is recorded first.
   dumpon()
+  assert(load(opt))()
   pcall(fn)
   dumpoff()
 
