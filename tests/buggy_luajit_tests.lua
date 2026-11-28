@@ -31,6 +31,37 @@ local function is_dualnum_build()
 end
 local dualnum_build = is_dualnum_build()
 
+-- LuaJIT has no API to read the JIT parameters back, and
+-- `jit.opt.start()` without arguments resets only the -O flags,
+-- not the parameters. Spell out their defaults (JIT_PARAMDEF in
+-- <lj_jit.h>) so a runtime reproducer sees the same configuration
+-- as a plain `luajit chunk.lua` and not what the preceding SMT
+-- tests left behind.
+local jit_default_params = {
+    'callunroll=3',
+    'hotexit=10',
+    'hotloop=56',
+    'instunroll=4',
+    'loopunroll=15',
+    'maxirconst=500',
+    'maxmcode=512',
+    'maxrecord=4000',
+    'maxside=100',
+    'maxsnap=500',
+    'maxtrace=1000',
+    'minstitch=0',
+    'recunroll=2',
+    'sizemcode=64',
+    'tryside=4',
+}
+
+-- Drop traces compiled by previous recordings and restore the
+-- default JIT configuration (-O3 plus the parameters above).
+local function reset_jit_state()
+    jit.flush()
+    jit.opt.start(3, unpack(jit_default_params))
+end
+
 -- NOOP when environment variable LJOPT_COVERAGE is undefined.
 coverage.enable()
 
@@ -45,6 +76,7 @@ local function reproduce_bug_in_runtime(chunk, err_msg)
     local fn = assert(load(chunk), "Lua chunk is broken")
     -- Enabled code coverage breaks LuaJIT compilation.
     toggle_debug_hook()
+    reset_jit_state()
     local ok, err = pcall(fn)
     toggle_debug_hook()
     local expected_result = not buggy_build
