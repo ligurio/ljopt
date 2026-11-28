@@ -34,7 +34,7 @@ local dualnum_build = is_dualnum_build()
 -- NOOP when environment variable LJOPT_COVERAGE is undefined.
 coverage.enable()
 
-test:plan(34)
+test:plan(35)
 
 -- The function executes the passed Lua chunk and returns
 -- a boolean value - true if the result of execution is as
@@ -45,6 +45,8 @@ local function reproduce_bug_in_runtime(chunk, err_msg)
     local fn = assert(load(chunk), "Lua chunk is broken")
     -- Enabled code coverage breaks LuaJIT compilation.
     toggle_debug_hook()
+    jit.flush()
+    jit.opt.start(3, 'hotloop=56', 'hotexit=10')
     local ok, err = pcall(fn)
     toggle_debug_hook()
     local expected_result = not buggy_build
@@ -281,6 +283,18 @@ test:test("pow() inaccuracy (LuaJIT#817)", function(test)
     ljopt_config.set_loop_unroll_limit(math.min(unroll_n, 1))
     test:ok(reproduce_bug_using_smt(chunk), "reproduce using SMT")
     ljopt_config.set_loop_unroll_limit(unroll_n)
+end)
+
+-- FOLD rewrites `x ^ 2` into `x * x` (simplify_numpow_k in
+-- lj_opt_fold.c) while the interpreter evaluates the same
+-- expression with pow(). The two can disagree, so ljopt must not
+-- model `x ^ 2` as `x * x`: doing so would mask the divergence.
+-- The bug is still open upstream, hence force_sat.
+test:test("x^2 fold disagrees with pow()", function(test)
+    test:plan(1)
+    local chunk = read_reproducer_file("pow2_fold.lua")
+    test:ok(reproduce_bug_using_smt(chunk, true),
+        "reproduce using SMT")
 end)
 
 -- Incorrect narrowing for huge numbers (LuaJIT#1236).
