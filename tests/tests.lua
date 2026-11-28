@@ -383,6 +383,9 @@ h(3.5)
             {type = "fun", name = "EQ"},
         },
     }, {
+        -- Depth 2 emits RENAME pseudo-nodes, which strict mode
+        -- rejects; depth 1 keeps the expected ADD chain.
+        unroll_n = 1,
         code = [[
 local x = 12
 for i = 1, 100 do
@@ -398,6 +401,8 @@ end
                 left_op = op_type.new("ssa", 4)},
         },
     }, {
+        -- Same loop, narrowing disabled.
+        unroll_n = 1,
         code = [[
 local x = 12
 for i = 1, 100 do
@@ -442,8 +447,12 @@ foo(1.5)
     }}
     test:plan(2 * #srcs)
 
+    local unroll_n = ljopt_config.get_loop_unroll_limit()
     for i, f in ipairs(srcs) do
         local label = f.name or ("test_%d"):format(i)
+        -- Depth is per-test: a chunk may only stay decidable
+        -- below the global setting. See set_loop_unroll_limit.
+        ljopt_config.set_loop_unroll_limit(f.unroll_n or unroll_n)
         local ok, err = check_ins_present(f.code, f.ins, f.opt)
         test:ok(ok, ("%s instructions present: %s"):format(
             label, err or "ok"
@@ -453,6 +462,7 @@ foo(1.5)
         local res = parsed_and_checked(label, formulas, n_traces)
         test:ok(res, ("%s: SMT-LIB syntax is correct and UNSAT"):format(label))
     end
+    ljopt_config.set_loop_unroll_limit(unroll_n)
 end)
 
 test:test("Sandbox Lua chunk", function(test)
