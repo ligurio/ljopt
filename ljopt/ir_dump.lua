@@ -566,11 +566,28 @@ local function record(fn, opt, is_debug_mode)
   if opt == nil then
       opt = "jit.opt.start(0, 'hotloop=1', 'hotexit=1')"
   end
-  assert(load(opt))()
+  -- Compile the option chunk before changing the JIT state. Attach the
+  -- dump handlers and apply the options with JIT disabled, then enable
+  -- JIT right before the recorded chunk. This keeps dumpon() and the
+  -- option chunk from being recorded, and makes the final hot-counter
+  -- reset happen in C code immediately before pcall(fn).
+  local opt_f = assert(load(opt))
+  local jit_was_on = jit.status()
 
+  jit.off()
   dumpon()
+  opt_f()
+  jit.on()
   pcall(fn)
+  jit.off()
   dumpoff()
+
+  -- Restore the caller's JIT engine state.
+  if jit_was_on then
+    jit.on()
+  else
+    jit.off()
+  end
 
   return ir_dump_utils.ljopt_get_execution_state()
 end
