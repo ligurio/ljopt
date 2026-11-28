@@ -30,7 +30,7 @@ jobs:
           # This path should be same as the path in Makefile,
           # where tarantool's LuaJIT repo stored.
           path: build
-          key: ${{ runner.os }}-luajit-${{ hashFiles('lua_patches/*.patch') }}-${{ matrix.luajit_cmake_flags }}
+          key: luajit-v2-${{ runner.os }}-${{ hashFiles('Makefile', 'lua_patches/*.patch') }}-${{ matrix.luajit_cmake_flags }}
 
       - name: Setup packages
         run: sudo apt install -y luarocks
