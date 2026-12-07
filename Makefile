@@ -23,6 +23,14 @@ LUAJIT_DUALNUM := $(if $(findstring NUMMODE=2,$(LUAJIT_CMAKE_FLAGS)),1,0)
 export LUAJIT_DUALNUM
 # Keep single-number and DUALNUM builds in separate directories.
 LUAJIT_BUILD_SUFFIX := $(if $(filter 1,$(LUAJIT_DUALNUM)),-dualnum,)
+# Match the CI settings for the test suite: loop formulas need more
+# than the 120s solver timeout used by default, and a deeper loop
+# unroll makes some of them undecidable. Variables set in the
+# environment still take precedence.
+LJOPT_SMT_TIMEOUT ?= 300
+LJOPT_LOOP_UNROLL_N ?= 2
+export LJOPT_SMT_TIMEOUT
+export LJOPT_LOOP_UNROLL_N
 BUILD_DIR := $(PROJECT_DIR)/build
 LUA_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
 LUA_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
