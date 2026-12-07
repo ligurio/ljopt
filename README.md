@@ -143,6 +143,23 @@ An out-of-range trace number is reported as an error
 (`ljopt: trace number N is out of range (1..M)`) and the tool exits with
 code 1.
 
+### Testing
+
+Run the whole suite (unit, IR and end-to-end tests against the
+regular and the buggy LuaJIT builds) with:
+
+```sh
+$ make test
+```
+
+Linting is a separate target: `make check`. The test suite is tuned
+for the SMT solvers the same way as CI: `make` exports
+`LJOPT_SMT_TIMEOUT=300` (loop formulas need more than the 120s
+library default) and `LJOPT_LOOP_UNROLL_N=2` (a deeper unroll makes
+some formulas undecidable). Both can be overridden from the
+environment, e.g. `make test LJOPT_SMT_TIMEOUT=600`. The backend is
+chosen with `LJOPT_SMT` (`cvc5` by default, see above).
+
 ### License
 
 The MIT License, see LICENSE.
