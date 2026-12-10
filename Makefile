@@ -24,8 +24,10 @@ export LUAJIT_DUALNUM
 # Keep single-number and DUALNUM builds in separate directories.
 LUAJIT_BUILD_SUFFIX := $(if $(filter 1,$(LUAJIT_DUALNUM)),-dualnum,)
 BUILD_DIR := $(PROJECT_DIR)/build
-LUA_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
-LUA_BUGGY_BIN := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX)/src/luajit
+LUAJIT_DIR := $(BUILD_DIR)/luajit_$(LUAJIT_TAG)$(LUAJIT_BUILD_SUFFIX)
+LUA_BIN := $(LUAJIT_DIR)/src/luajit
+LUA_BUGGY_DIR := $(BUILD_DIR)/luajit_$(LUAJIT_BUGGY_TAG)$(LUAJIT_BUILD_SUFFIX)
+LUA_BUGGY_BIN := $(LUA_BUGGY_DIR)/src/luajit
 
 CLEANUP_FILES  = ${LUACOV_STATS}
 CLEANUP_FILES += ${LUACOV_REPORT}
@@ -60,6 +62,11 @@ $(LUA_BUGGY_BIN):
 	$(call build_luajit,$(LUAJIT_BUGGY_TAG),$(LUAJIT_CMAKE_FLAGS))
 
 build: $(LUA_BIN)
+
+# Print the directory of the pinned LuaJIT build. CI uses it to
+# point luarocks and the binaries at the freshly built LuaJIT.
+print-luajit-dir:
+	@echo $(LUAJIT_DIR)
 
 deps:
 	@echo "Setup dependencies"
@@ -110,4 +117,4 @@ clean:
 	@rm -rf ${CLEANUP_FILES}
 
 .PHONY: test test-buggy install coverage
-.PHONY: luacheck check deps
+.PHONY: luacheck check deps print-luajit-dir
