@@ -136,8 +136,11 @@ jit.flush()
 -- number only that trace is printed.
 if not check_requested then
   if trace_number == nil then
-    io.stdout:write(checked_call(
-      ljopt.ir.translate_to_smt, lua_code, chunkname))
+    -- checked_call() returns the error object as its second value
+    -- too, so do not pass its results to io.write() directly.
+    local smt = checked_call(
+      ljopt.ir.translate_to_smt, lua_code, chunkname)
+    io.stdout:write(smt)
     os.exit(exit_codes.OK)
   end
   local traces, trace_locs = checked_call(
@@ -154,8 +157,9 @@ local solver = utils.find_solver()
 if solver == nil then
   io.stderr:write("SMT solver is not available (install Z3 or cvc5), "
     .. "the SMT-LIB formula is printed to stdout.\n")
-  io.stdout:write(checked_call(
-    ljopt.ir.translate_to_smt, lua_code, chunkname))
+  local smt = checked_call(
+    ljopt.ir.translate_to_smt, lua_code, chunkname)
+  io.stdout:write(smt)
   os.exit(exit_codes.ERR_SMT_UNKNOWN)
 end
 
