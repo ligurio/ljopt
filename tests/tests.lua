@@ -12,6 +12,13 @@ local loop_unrolling = require("ljopt.loop_unrolling")
 local op_type = require("ljopt.ir.op_type")
 local test = require("tests.tap").test("ljopt")
 
+-- SMT tests compare -O0 and -O3 traces, not Lua runtime results.
+-- Do not put runtime assertions in recorded chunks: a failed
+-- assertion masks the trace divergence under test. Keep computed
+-- values in locals so -O3 does not DCE the operations, and use
+-- three loop iterations because recording runs with hotloop=1 and
+-- hotexit=1 (see ljopt.ir_smtlib).
+
 local ffi = require("ffi")
 local expected_dualnum = os.getenv("LUAJIT_DUALNUM")
 if expected_dualnum ~= nil then
