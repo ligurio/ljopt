@@ -134,12 +134,14 @@ local opcodes_table = {
     ['TOSTR'] = require('ljopt.ir.TOSTR'),
     ['STRTO'] = require('ljopt.ir.STRTO'),
     -- Calls.
+    ['CALLA'] = require('ljopt.ir.CALLA'),
     ['CALLN'] = require('ljopt.ir.CALLN'),
     ['CALLL'] = require('ljopt.ir.CALLL'),
     ['CALLS'] = false,
     ['CALLXS'] = require('ljopt.ir.CALLXS'),
     -- CARG is indeed dummy node. Pass arguments in CALLL.
     ['CARG'] = require('ljopt.ir.ir_node_dummy'),
+    ['TMPREF'] = require('ljopt.ir.TMPREF'),
     -- Miscellaneous Ops.
     ['SNAP'] = false,
     ['NOP'] = ir_node_NOP,

@@ -107,3 +107,47 @@ jobs:
         run: |
           eval $(luarocks path)
           make coverage
+
+  upstream:
+    if: |
+      github.event_name == 'push' ||
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name != github.repository
+
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache LuaJIT
+        uses: actions/cache@v3
+        with:
+          # The upstream LuaJIT pair used by `make test-upstream`.
+          path: build
+          key: luajit-upstream-v2-${{ runner.os }}-${{ hashFiles('Makefile', 'lua_patches/*.patch') }}
+
+      - name: Setup packages
+        run: sudo apt install -y luarocks
+
+      - name: Setup cvc5
+        env:
+          CVC5_VERSION: 1.3.4
+        run: |
+          curl -sSL -o cvc5.zip \
+            "https://github.com/cvc5/cvc5/releases/download/cvc5-${CVC5_VERSION}/cvc5-Linux-x86_64-shared.zip"
+          unzip -q cvc5.zip
+          echo "LD_LIBRARY_PATH=$PWD/cvc5-Linux-x86_64-shared/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+
+      - name: Setup rocks
+        run: make deps
+
+      - name: Building upstream LuaJIT
+        run: make build-upstream
+
+      - name: Testing upstream-only bugs
+        env:
+          LJOPT_ENABLE_INTERNAL_CHECKS: 1
+          LJOPT_STRICT: 1
+          LJOPT_TESTS_TIMEOUT: 120
+        run: |
+          eval $(luarocks path)
+          make test-upstream

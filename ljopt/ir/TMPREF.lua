@@ -1,0 +1,23 @@
+local ir_node = require('ljopt.ir.ir_node_base')
+
+local impls = {}
+
+-- TMPREF is a pointer to a temporary buffer slot passed to a C
+-- call. ljopt models the buffer operations themselves, so the
+-- pointer value is not needed. The node must not be treated as
+-- NYI though: otherwise the calls consuming it (e.g. CALLA
+-- lj_serialize_encode) are skipped as well -- see ir/CALLA.lua.
+impls.IRNodeTMPREFP64 = {}
+ir_node.extended(impls.IRNodeTMPREFP64, ir_node.ir_node_base)
+
+function impls.IRNodeTMPREFP64:to_smt_lib(_ctx)
+    return ''
+end
+
+local function instance(node_str)
+    return impls[node_str]
+end
+
+return {
+    instance = instance,
+}

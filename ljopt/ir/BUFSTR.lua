@@ -31,7 +31,8 @@ function impls.IRNodeBUFSTRStr:to_smt_lib(ctx)
         ctx.const_strs[ssa_ref] = buf_const
     end
 
-    return ctx.op_stack:store(ssa_ref, op_type.STR, loaded)
+    return ctx.te_stack:store(ssa_ref, 'true') .. '\n' ..
+        ctx.op_stack:store(ssa_ref, op_type.STR, loaded)
 end
 
 local function instance(node_str)

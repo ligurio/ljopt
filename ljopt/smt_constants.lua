@@ -107,6 +107,13 @@ local LJOPT_SMTLIB = ([[
 ; every use pins its length to 1. Two equal codes give the same
 ; string by congruence.
 (declare-fun str_char ((_ BitVec 64)) String)
+
+; lj_serialize_encode (string.buffer.encode) internally reuses the
+; global temporary string buffer. It is modelled as an opaque string
+; so that a buffer operation which wrongly reuses the clobbered
+; buffer afterwards (LuaJIT#799) diverges from the interpreter,
+; which starts from a freshly reset buffer.
+(declare-fun serialize_out () String)
 ]]):format(MAXSNAP, MAXSNAP, MAXSNAP, MAXSNAP, MAXSNAP)
 -- luacheck: pop
 
