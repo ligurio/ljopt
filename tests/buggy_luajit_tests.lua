@@ -16,6 +16,7 @@ local coverage = require("tests.coverage")
 local toggle_debug_hook = require('tests.coverage').toggle_debug_hook()
 
 local buggy_build = os.getenv("BUGGY_BUILD") == "1"
+local upstream_build = os.getenv("UPSTREAM_BUILD") == "1"
 local reproducers_path = coverage.cwd() .. "/tests/reproducers/"
 
 -- Some bugs are reproduced in the DUALNUM mode only (e.g.
@@ -65,7 +66,8 @@ end
 -- NOOP when environment variable LJOPT_COVERAGE is undefined.
 coverage.enable()
 
-test:plan(35)
+local UPSTREAM_TESTS = 1
+test:plan(upstream_build and UPSTREAM_TESTS or (36 + UPSTREAM_TESTS))
 
 -- The function executes the passed Lua chunk and returns
 -- a boolean value - true if the result of execution is as
@@ -174,6 +176,45 @@ local function reproduce_bug_in_popen(filename, err_msg, jit_options)
        return string.match(output, err_msg) ~= nil
     end
     return true
+end
+
+-- Skip subtests when the current build is not the upstream LuaJIT.
+local function check_upstream_build(test, n)
+    test:plan(n)
+    if not upstream_build then
+        for _ = 1, n do
+            test:skip("not an upstream LuaJIT build")
+        end
+        return false
+    end
+    return true
+end
+
+-- Upstream-only bugs (e.g. LuaJIT#799) need a LuaJIT that ships
+-- string.buffer, so they are run against a dedicated upstream pair.
+-- https://github.com/LuaJIT/LuaJIT/issues/799
+test:test("Invalid bufput_bufstr fold over lj_serialize_encode " ..
+    "(LuaJIT#799)", function(test)
+    if not check_upstream_build(test, 2) then
+        return
+    end
+    -- string.buffer is not shipped by every LuaJIT build; skip when
+    -- it is not available instead of failing the whole suite.
+    if not pcall(require, "string.buffer") then
+        test:skip("string.buffer is not available")
+        test:skip("reproduce with SMT")
+        return
+    end
+    local chunk = read_reproducer_file("lj_799.lua")
+    -- The reproducer corrupts a value rather than raising an error,
+    -- so it is checked symbolically.
+    test:skip("reproduce in runtime")
+    test:ok(reproduce_bug_using_smt(chunk), "reproduce using SMT")
+end)
+
+if upstream_build then
+    coverage.shutdown()
+    os.exit(test:check() == true and 0 or 1)
 end
 
 -- https://github.com/LuaJIT/LuaJIT/pull/783
@@ -721,6 +762,23 @@ function(test)
         return
     end
     test:ok(reproduce_bug_in_popen("lj_conv_non_weak.lua",
+        "assertion is violated"),
+        "reproduce in runtime")
+    test:skip("reproduce with SMT")
+end)
+
+-- https://github.com/LuaJIT/LuaJIT/issues/1083
+-- https://github.com/tarantool/luajit/commit/088e2e161b8aab0ddabc89fb5d9af922536c69f1
+-- XXX: reproduced only in the single-number mode.
+test:test("Missing coercion when recording select() (LuaJIT#1083)",
+function(test)
+    test:plan(2)
+    if dualnum_build then
+        test:skip("reproduce in runtime")
+        test:skip("reproduce with SMT")
+        return
+    end
+    test:ok(reproduce_bug_in_popen("lj_1083_select.lua",
         "assertion is violated"),
         "reproduce in runtime")
     test:skip("reproduce with SMT")

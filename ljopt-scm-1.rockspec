@@ -100,6 +100,7 @@ build = {
         ['ljopt.ir.BUFHDR'] = 'ljopt/ir/BUFHDR.lua',
         ['ljopt.ir.BUFPUT'] = 'ljopt/ir/BUFPUT.lua',
         ['ljopt.ir.BUFSTR'] = 'ljopt/ir/BUFSTR.lua',
+        ['ljopt.ir.CALLA'] = 'ljopt/ir/CALLA.lua',
         ['ljopt.ir.CALLL'] = 'ljopt/ir/CALLL.lua',
         ['ljopt.ir.CALLN'] = 'ljopt/ir/CALLN.lua',
         ['ljopt.ir.CALLXS'] = 'ljopt/ir/CALLXS.lua',
@@ -115,6 +116,7 @@ build = {
         ['ljopt.ir.NEWREF'] = 'ljopt/ir/NEWREF.lua',
         ['ljopt.ir.SLOAD'] = 'ljopt/ir/SLOAD.lua',
         ['ljopt.ir.TNEW'] = 'ljopt/ir/TNEW.lua',
+        ['ljopt.ir.TMPREF'] = 'ljopt/ir/TMPREF.lua',
         ['ljopt.ir.XLOAD'] = 'ljopt/ir/XLOAD.lua',
         ['ljopt.ir.XSTORE'] = 'ljopt/ir/XSTORE.lua',
 

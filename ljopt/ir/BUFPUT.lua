@@ -6,10 +6,15 @@ local utils = require('ljopt.utils')
 
 local impls = {}
 
-impls.IRNodeBUFPUTP32 = {}
-ir_node.extended(impls.IRNodeBUFPUTP32, ir_node.ir_node_base)
+local IRNodeBUFPUTBase = {}
+ir_node.extended(IRNodeBUFPUTBase, ir_node.ir_node_base)
 
-function impls.IRNodeBUFPUTP32:to_smt_lib(ctx)
+impls.IRNodeBUFPUTP32 = {}
+ir_node.extended(impls.IRNodeBUFPUTP32, IRNodeBUFPUTBase)
+impls.IRNodeBUFPUTP64 = {}
+ir_node.extended(impls.IRNodeBUFPUTP64, IRNodeBUFPUTBase)
+
+function IRNodeBUFPUTBase:to_smt_lib(ctx)
     local ref = self:get_left_op()
 
     local right = ir_node.retrieve_str_op(self:get_right_op(), ctx)
@@ -32,8 +37,9 @@ function impls.IRNodeBUFPUTP32:to_smt_lib(ctx)
         ctx.const_strs[ssa_ref] = buf_const .. right_const
     end
 
-    return ('%s\n%s'):format(
+    return ('%s\n%s\n%s'):format(
         ctx.mem_stack:store_index(idx, slot_id, res, op_type.STR),
+        ctx.te_stack:store(ssa_ref, 'true'),
         ctx.op_stack:store(ssa_ref, op_type.TAB, idx)
     )
 end

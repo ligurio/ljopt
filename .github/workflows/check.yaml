@@ -45,7 +45,7 @@ jobs:
           path: build
           # Same key as the single-number job in the Testing
           # workflow, so the LuaJIT build is shared.
-          key: luajit-v2-${{ runner.os }}-${{ hashFiles('Makefile', 'lua_patches/*.patch') }}-
+          key: luajit-v2-${{ runner.os }}-${{ hashFiles('Makefile', 'lua_patches/*.patch') }}-single-number
 
       - name: Setup luarocks
         run: |
